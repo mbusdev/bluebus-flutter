@@ -91,10 +91,11 @@ class BusLeg extends Leg {
 
 class WalkingLeg extends Leg {
   final List<LatLng> pathCoords;
-  // TODO: re-add turn by turn directions
+  final List<backend.DirectionStep> directions;
 
   WalkingLeg.fromBackend(backend.FormattedLegWalk leg)
     : pathCoords = leg.pathCoords.map(latLngFromBackend).toList(),
+      directions = leg.directions,
       super(
         origin: leg.origin,
         destination: leg.destination,
@@ -106,8 +107,6 @@ class WalkingLeg extends Leg {
       );
     
 }
-
-typedef Turn = ({double degree, String landmark});
 
 class StopTime {
   final String stop;
