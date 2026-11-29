@@ -62,18 +62,25 @@ class BusRepository {
     String? blueBusCachedResponse = await getFromCache('bluebus-routes-cache-v${await AppInfo.version()}');
     String? theRideCachedResponse = await getFromCache('theride-routes-cache-v${await AppInfo.version()}');
     
-    if (blueBusCachedResponse == null || theRideCachedResponse == null) {
-      List<BusRouteLine> routes = await fetchRoutes(onError); // Wait for the HTTP download
-      return routes;
+    try {
+      if (blueBusCachedResponse == null || theRideCachedResponse == null) {
+        throw Exception("cache entries not present");
+      }
+      var cacheLoadFailed = false;
+      final results = await Future.wait([
+        BlueBusApi.processRoutesJson(blueBusCachedResponse, (_, _) { cacheLoadFailed = true; }),
+        RideAPI.processRoutesJson(theRideCachedResponse, (_, _) { cacheLoadFailed = true; }),
+      ]);
+      if (cacheLoadFailed) {
+        throw FormatException();
+      }
+      _routes = results.expand((routes) => routes).toList();
+      return _routes;
+    } catch (e) {
+      stderr.writeln("Failed to load routes from cache, falling back to http: $e");
     }
-    
-    final results = await Future.wait([
-      BlueBusApi.processRoutesJson(blueBusCachedResponse, onError),
-      RideAPI.processRoutesJson(theRideCachedResponse, onError), 
-    ]);
-
-    _routes = results.expand((routes) => routes).toList();
-    return _routes;
+    List<BusRouteLine> routes = await fetchRoutes(onError); // Wait for the HTTP download
+    return routes;
   }
 
   Future<List<Bus>> fetchBuses() async {
