@@ -1,6 +1,6 @@
 import 'package:bluebus/models/lat_lng.dart';
 import 'package:google_maps_flutter/google_maps_flutter.dart';
-import 'package:bluebus/generated_client/api.dart' as backend;
+import 'package:bluebus/generated_client/export.dart' as backend;
 
 class Journey {
   final List<Leg> legs;
@@ -39,9 +39,9 @@ sealed class Leg {
   
   factory Leg.fromBackend(backend.FormattedLeg leg) {
     switch (leg) {
-      case backend.FormattedLegWalk():
+      case backend.FormattedLegFormattedLegWalk():
         return WalkingLeg.fromBackend(leg);
-      case backend.FormattedLegBus():
+      case backend.FormattedLegFormattedLegBus():
         return BusLeg.fromBackend(leg);
     }
   }
@@ -56,7 +56,7 @@ class BusLeg extends Leg {
   final String rt;
   final String? vid;
 
-  BusLeg.fromBackend(backend.FormattedLegBus leg)
+  BusLeg.fromBackend(backend.FormattedLegFormattedLegBus leg)
     : destinationName = leg.destinationName,
       busPathSegments = leg.busPathSegments
           .map((e) => (rt: e.rt, path: e.path.map(latLngFromBackend).toList()))
