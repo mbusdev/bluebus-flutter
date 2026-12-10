@@ -73,6 +73,111 @@ class _SettingsState extends State<Settings> {
     });
   }
 
+  // TESTING TOGGLES (remove before release): everything down to END TESTING TOGGLES,
+  // plus the `..._testingCameraToggles()` line in build()
+  Future<void> _setAutoRecenter(bool enabled) async {
+    setState(() {
+      globalAutoRecenterEnabled = enabled;
+    });
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('auto_recenter_enabled', enabled);
+  }
+
+  Future<void> _setRotateWithHeading(bool enabled) async {
+    setState(() {
+      globalRotateWithHeadingEnabled = enabled;
+    });
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setBool('rotate_with_heading_enabled', enabled);
+  }
+
+  // ignore: unused_element (its call in build() is commented out until testing)
+  List<Widget> _testingCameraToggles() {
+    return [
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'Auto Recenter',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.w600,
+                    fontSize: 24,
+                  ),
+                  textAlign: TextAlign.left,
+                ),
+                SizedBox(height: 10),
+                Text(
+                  'Keep the map centered on your location as you move.',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.w400,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Switch.adaptive(
+            value: globalAutoRecenterEnabled,
+            onChanged: _setAutoRecenter,
+          ),
+        ],
+      ),
+
+      const SizedBox(height: 20),
+
+      Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: const [
+                Text(
+                  'Rotate With Heading',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.w600,
+                    fontSize: 24,
+                  ),
+                  textAlign: TextAlign.left,
+                ),
+                SizedBox(height: 10),
+                Text(
+                  'Turn the map to face the direction you are moving. Requires Auto Recenter.',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.w400,
+                    fontSize: 16,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 12),
+          Switch.adaptive(
+            value: globalRotateWithHeadingEnabled,
+            // rotation only happens while recentering, so it can't be used without it
+            onChanged: globalAutoRecenterEnabled ? _setRotateWithHeading : null,
+          ),
+        ],
+      ),
+
+      const SizedBox(height: 20),
+      const Divider(),
+      const SizedBox(height: 20),
+    ];
+  }
+  // END TESTING TOGGLES
+
   @override
   Widget build(BuildContext context) {
     ThemeProvider themeProvider = Provider.of<ThemeProvider>(context, listen: false);
@@ -477,6 +582,9 @@ class _SettingsState extends State<Settings> {
                 const SizedBox(height: 20),
                 const Divider(),
                 const SizedBox(height: 20),
+
+                // TESTING TOGGLES: uncomment to show the camera testing toggles
+                // ..._testingCameraToggles(),
 
                 const Text(
                   'Floor Plans Access',
