@@ -281,6 +281,7 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
 
   void onBusClicked(Bus b) {
     centerOnBus(b);
+    baseRoutesLayer.setFocusedRoute(b.routeId);
     _showBusSheet(b.id);
   }
 
@@ -1563,6 +1564,8 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
     // TODO: Fix the back button (maybe bring back the sheet stack? That might be messy now that our bus sheet is different)--it should take the user back to the previous camera position/zoom on the map
     // 
 
+
+
     // showModalBottomSheet(
     _bottomSheetController = showBottomSheet(
       context: context,
@@ -1570,10 +1573,17 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
       // isDismissible: true,
       backgroundColor: Colors.transparent,
       builder: (context) => Container(
+        height: MediaQuery.sizeOf(context).height * 0.45,
+        
+        // decoration: BoxDecoration(
+        //   color: Colors.red
+        // ),
         child: DraggableScrollableSheet(
           snap: true,
-          snapSizes: [0.5, 0.9],
-          initialChildSize: 0.5,
+          snapSizes: [1.0],
+          initialChildSize: 1.0,
+          maxChildSize: 1.0,
+
           // initialChildSize: 0.85,
           // maxChildSize: 0.85,
           // snap: true,
@@ -1591,7 +1601,7 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
                   showMaizebusOKDialog(
                     contextIn: context,
                     title: "Error",
-                    content: "Couldn't load stop.",
+                    content: "Couldn't load bus.",
                   );
                 }
               },
@@ -1600,6 +1610,9 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
         ),
       ),
     );
+    _bottomSheetController?.closed.then((_) {
+      baseRoutesLayer.setFocusedRoute(null);
+    });
   }
 
   void _showFavoritesSheet() {
@@ -1652,6 +1665,11 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
             // When someone clicks "See all stops for this bus" this callback runs
             Navigator.pop(context); // Close the current modal
             centerOnBusID(busProvider, busId);
+            Bus? bus = null;
+            try {
+              bus = busProvider.buses.where((b) => b.id == busId).toList()[0];
+            } catch (e) {}
+            baseRoutesLayer.setFocusedRoute(bus?.routeId);
 
             _showBusSheet(busId);
           },
@@ -1679,6 +1697,7 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
   // over and over without constantly doing a full
   // hardware gps lock
   Future<Position?> _getLastKnownLocation() async {
+    // return null;
     try {
       // Check if location services are enabled on the device
       bool serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -1686,36 +1705,6 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('Location services are disabled'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        return null;
-      }
-
-      // Check and request location permissions if needed
-      LocationPermission permission = await Geolocator.checkPermission();
-      if (permission == LocationPermission.denied) {
-        permission = await Geolocator.requestPermission();
-        if (permission == LocationPermission.denied) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Location permission denied'),
-              backgroundColor: Colors.red,
-            ),
-          );
-          return null;
-        } else if (permission == LocationPermission.whileInUse || permission == LocationPermission.always) {
-          //Center map once right after user grants location permissions
-          _centerOnLocation(true);
-        }
-      }
-
-      if (permission == LocationPermission.deniedForever) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Location permissions are denied. Please enable them in settings',
-            ),
             backgroundColor: Colors.red,
           ),
         );
@@ -1734,6 +1723,38 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
     }
 
     return null;
+  }
+
+  Future<bool> askLocationPermissionIfNecessary() async {
+    LocationPermission permission = await Geolocator.checkPermission();
+    if (permission == LocationPermission.denied) {
+      permission = await Geolocator.requestPermission();
+      if (permission == LocationPermission.denied || permission == LocationPermission.deniedForever) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('To use location, please enable location permissions in your device settings'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return false;
+      } else {
+        //Center map once right after user grants location permissions
+        return true;
+      }
+    }
+
+    if (permission == LocationPermission.deniedForever) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'To use location, please enable location permissions in your device settings',
+          ),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return false;
+    }
+    return true;
   }
 
   Future<void> centerOnBusID(BusProvider busProvider, String busId) async {
@@ -1761,6 +1782,7 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
     double? zoom,
     double? bearing,
   }) async {
+
     // at first create a default position. User location can overwrite later if needed
     Position position = Position(
       longitude: long,
@@ -2418,13 +2440,16 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
                                                                     ),
                                                               ),
                                                               child: FloatingActionButton.small(
-                                                                onPressed: () {
-                                                                  _setFollowMode(
-                                                                    true,
-                                                                  );
-                                                                  _centerOnLocation(
-                                                                    true,
-                                                                  );
+                                                                onPressed: () async {
+                                                                  bool hasPermission = await askLocationPermissionIfNecessary();
+                                                                  if (hasPermission) {
+                                                                    _setFollowMode(
+                                                                      true,
+                                                                    );
+                                                                    _centerOnLocation(
+                                                                      true,
+                                                                    );
+                                                                  }
                                                                 },
                                                                 heroTag:
                                                                     'location_fab',
