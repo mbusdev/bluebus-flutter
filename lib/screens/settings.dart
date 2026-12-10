@@ -1,7 +1,9 @@
 import 'package:bluebus/globals.dart';
+import 'package:bluebus/providers/bathroom_provider.dart';
 import 'package:bluebus/screens/sign_in_page.dart';
 import 'package:bluebus/widgets/custom_sliding_segmented_control.dart';
 import 'package:flutter/cupertino.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter/material.dart';
 import 'package:bluebus/constants.dart';
@@ -18,6 +20,59 @@ class Settings extends StatefulWidget {
 }
 
 class _SettingsState extends State<Settings> {
+  late final TextEditingController _followThresholdController;
+  final GlobalKey<FormState> _followThresholdFormKey = GlobalKey<FormState>();
+  late final TextEditingController _gpsUpdateDistanceController;
+  final GlobalKey<FormState> _gpsUpdateDistanceFormKey = GlobalKey<FormState>();
+
+  @override
+  void initState() {
+    super.initState();
+    _followThresholdController = TextEditingController(
+      text: globalFollowDistanceThresholdMeters.toStringAsFixed(1),
+    );
+    _gpsUpdateDistanceController = TextEditingController(
+      text: globalGpsUpdateDistanceFilterMeters.toString(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _followThresholdController.dispose();
+    _gpsUpdateDistanceController.dispose();
+    super.dispose();
+  }
+
+  Future<void> _saveFollowThreshold() async {
+    final parsed = double.tryParse(_followThresholdController.text.trim());
+    if (parsed == null || parsed < 0) {
+      return;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setDouble('follow_distance_threshold_meters', parsed);
+
+    if (!mounted) return;
+    setState(() {
+      globalFollowDistanceThresholdMeters = parsed;
+    });
+  }
+
+  Future<void> _saveGpsUpdateDistanceFilter() async {
+    final parsed = int.tryParse(_gpsUpdateDistanceController.text.trim());
+    if (parsed == null || parsed < 0) {
+      return;
+    }
+
+    final prefs = await SharedPreferences.getInstance();
+    await prefs.setInt('gps_update_distance_filter_meters', parsed);
+
+    if (!mounted) return;
+    setState(() {
+      globalGpsUpdateDistanceFilterMeters = parsed;
+    });
+  }
+
   // TESTING TOGGLES (remove before release): everything down to END TESTING TOGGLES,
   // plus the `..._testingCameraToggles()` line in build()
   Future<void> _setAutoRecenter(bool enabled) async {
@@ -38,6 +93,7 @@ class _SettingsState extends State<Settings> {
     await prefs.setBool('rotate_with_heading_enabled', enabled);
   }
 
+  // ignore: unused_element (its call in build() is commented out until testing)
   List<Widget> _testingCameraToggles() {
     return [
       Row(
@@ -125,6 +181,7 @@ class _SettingsState extends State<Settings> {
   @override
   Widget build(BuildContext context) {
     ThemeProvider themeProvider = Provider.of<ThemeProvider>(context, listen: false);
+    BathroomProvider bathroomProvider = Provider.of<BathroomProvider>(context, listen: false);
 
     const double heightBetween = 20;
 
@@ -150,15 +207,17 @@ class _SettingsState extends State<Settings> {
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     // title 
-                    Text(
-                      'Settings',
-                      style: TextStyle(
+                    Text.rich(TextSpan(
+                      style: const TextStyle(
                         fontFamily: 'Urbanist',
-                        fontWeight: FontWeight.w700,
+                        fontWeight: FontWeight.bold,
                         fontSize: 30,
                       ),
-                    ),
-        
+                      children: [
+                        const TextSpan(text: 'maize', style: TextStyle(color: maizeBusYellow, fontWeight: FontWeight.w800)),
+                        TextSpan(text: 'bus', style: TextStyle(color: isDarkMode(context) ? maizeBusBlueDarkMode : maizeBusBlue,fontWeight: FontWeight.w800)),
+                      ]
+                    )),
                     // close button
                     IconButton(
                       onPressed: () => Navigator.pop(context),
@@ -168,19 +227,118 @@ class _SettingsState extends State<Settings> {
                 ),
         
                 const SizedBox(height: 20),
-        
+
+                // sign in banner
+                Container(
+                  width: double.infinity, // Forces full width
+                  padding: EdgeInsets.all(20),
+                  decoration: BoxDecoration(
+                    color: getColor(context, ColorType.sliderBackground),
+                    borderRadius: BorderRadius.circular(10), // Uniform radius
+                  ),
+                  child: Column(
+                    spacing: 10,
+                    children: [
+                      Row(
+                        spacing: 10,
+                        children: [
+                          Icon(Icons.account_circle_outlined,),
+                          const Text(
+                            'Sign In',
+                            style: TextStyle(
+                              fontFamily: 'Urbanist',
+                              fontWeight: FontWeight.bold,
+                              fontSize: 24,
+                            ),
+                            textAlign: TextAlign.left,
+                          ),
+                        ],
+                      ),
+
+                      Text(
+                        "Sign in to your UM account to access Blueprints",
+                        style: getTextStyle(TextType.normal, getColor(context, ColorType.opposite))
+                      )
+                    ],
+                  )
+                ),
+
+                const SizedBox(height: 20),
+                const Divider(),
+                const SizedBox(height: 20),
+
+                // help section
                 const Text(
-                  'Theme',
+                  'Help',
                   style: TextStyle(
                     fontFamily: 'Urbanist',
-                    fontWeight: FontWeight.w600,
+                    fontWeight: FontWeight.bold,
                     fontSize: 24,
                   ),
                   textAlign: TextAlign.left,
                 ),
 
-                const SizedBox(height: 15),
+                const SizedBox(height: 10),
 
+                Text.rich(
+                  TextSpan(
+                    children: [
+                      TextSpan(text: "DPSS: ", style: TextStyle(fontSize: 16, color: getColor(context, ColorType.opposite))),
+                      TextSpan(
+                        text: "(734) 763-1131",
+                        style: TextStyle(
+                          color: getColor(context, ColorType.link),
+                          fontSize: 16,
+                          decoration: TextDecoration.underline
+                        ),
+                        recognizer: TapGestureRecognizer()
+                          ..onTap = () { launchUrl(DPSSNumber); }
+                      ),
+                    ]
+                  )
+                ),  
+
+                Row(
+                  spacing: 4,
+                  children: [
+                    Text.rich(
+                      TextSpan(
+                        children: [
+                          TextSpan(
+                            text: "After-hours transport options",
+                            style: TextStyle(
+                              color: getColor(context, ColorType.link),
+                              fontSize: 16,
+                              decoration: TextDecoration.underline
+                            ),
+                            recognizer: TapGestureRecognizer()
+                              ..onTap = () { launchUrl(afterHoursTransitURL); }
+                          ),
+                        ]
+                      )
+                    ),
+
+                    Icon(
+                      Icons.arrow_outward,
+                      color: getColor(context, ColorType.link)
+                    )
+                  ],
+                ),
+                
+                const SizedBox(height: 20),
+                const Divider(),
+                const SizedBox(height: 20),
+        
+                const Text(
+                  'Theme',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 24,
+                  ),
+                  textAlign: TextAlign.left,
+                ),
+                const SizedBox(height: 15),
                 LayoutBuilder(
                   builder: (context, constraints) {
                     return MaizebusSlidingSegmentedControl(
@@ -202,12 +360,231 @@ class _SettingsState extends State<Settings> {
                     );
                   }
                 ),
+                
+                const SizedBox(height: 30),
+
+                const Text(
+                  'Bathroom Preference',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 24,
+                  ),
+                  textAlign: TextAlign.left,
+                ),
+                const SizedBox(height: 15),
+                LayoutBuilder(
+                  builder: (context, constraints) {
+                    return MaizebusSlidingSegmentedControl(
+                      labels: ["Women's", "Men's", "Inclusive"], 
+                      height: 40,
+                      width: constraints.maxWidth,
+                      selectedIndex: bathroomProvider.preference == BathroomPreference.notchosen ? 2 : bathroomProvider.preference.index - 1,
+                      onSelectionChanged: (int index) {
+                        setState(() {
+                          bathroomProvider.set(BathroomPreference.values[index + 1]);
+                        });
+                      }
+                    );
+                  }
+                ),
         
                 const SizedBox(height: 20),
                 const Divider(),
                 const SizedBox(height: 20),
 
-                ..._testingCameraToggles(), // TESTING TOGGLES (remove before release)
+                const Text(
+                  'Map Follow Distance',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 24,
+                  ),
+                  textAlign: TextAlign.left,
+                ),
+
+                const SizedBox(height: 10),
+
+                const Text(
+                  'How far you need to move before the map recenters while follow mode is enabled.',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.w400,
+                    fontSize: 16,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                Form(
+                  key: _followThresholdFormKey,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _followThresholdController,
+                          keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true,
+                          ),
+                          decoration: InputDecoration(
+                            labelText: 'Threshold in meters',
+                            hintText: '8.0',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          validator: (value) {
+                            final parsed = double.tryParse((value ?? '').trim());
+                            if (parsed == null) {
+                              return 'Enter a valid number';
+                            }
+                            if (parsed < 0) {
+                              return 'Enter a value of 0 or higher';
+                            }
+                            return null;
+                          },
+                          onFieldSubmitted: (_) async {
+                            final isValid = _followThresholdFormKey.currentState
+                                ?.validate() ??
+                                false;
+                            if (isValid) {
+                              await _saveFollowThreshold();
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton(
+                        onPressed: () async {
+                          final isValid = _followThresholdFormKey.currentState
+                                  ?.validate() ??
+                              false;
+                          if (isValid) {
+                            await _saveFollowThreshold();
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              getColor(context, ColorType.sliderBackground),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          elevation: 0,
+                        ),
+                        child: Text(
+                          'Apply',
+                          style: TextStyle(
+                            color: getColor(context, ColorType.opposite),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 30),
+
+                const Text(
+                  'GPS Update Distance',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.bold,
+                    fontSize: 24,
+                  ),
+                  textAlign: TextAlign.left,
+                ),
+
+                const SizedBox(height: 10),
+
+                const Text(
+                  'How far you need to move (dead reckoning) before the GPS requests updated location',
+                  style: TextStyle(
+                    fontFamily: 'Urbanist',
+                    fontWeight: FontWeight.w400,
+                    fontSize: 16,
+                  ),
+                ),
+
+                const SizedBox(height: 12),
+
+                Form(
+                  key: _gpsUpdateDistanceFormKey,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: TextFormField(
+                          controller: _gpsUpdateDistanceController,
+                          keyboardType: TextInputType.number,
+                          decoration: InputDecoration(
+                            labelText: 'Distance in meters',
+                            hintText: '5',
+                            border: OutlineInputBorder(
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                          ),
+                          validator: (value) {
+                            final parsed = int.tryParse((value ?? '').trim());
+                            if (parsed == null) {
+                              return 'Enter a valid number';
+                            }
+                            if (parsed < 0) {
+                              return 'Enter a value of 0 or higher';
+                            }
+                            return null;
+                          },
+                          onFieldSubmitted: (_) async {
+                            final isValid = _gpsUpdateDistanceFormKey.currentState
+                                ?.validate() ??
+                                false;
+                            if (isValid) {
+                              await _saveGpsUpdateDistanceFilter();
+                            }
+                          },
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      ElevatedButton(
+                        onPressed: () async {
+                          final isValid = _gpsUpdateDistanceFormKey.currentState
+                                  ?.validate() ??
+                              false;
+                          if (isValid) {
+                            await _saveGpsUpdateDistanceFilter();
+                          }
+                        },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor:
+                              getColor(context, ColorType.sliderBackground),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(30),
+                          ),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 16,
+                            vertical: 14,
+                          ),
+                          elevation: 0,
+                        ),
+                        child: Text(
+                          'Apply',
+                          style: TextStyle(
+                            color: getColor(context, ColorType.opposite),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                const SizedBox(height: 20),
+                const Divider(),
+                const SizedBox(height: 20),
+
+                // TESTING TOGGLES: uncomment to show the camera testing toggles
+                // ..._testingCameraToggles(),
 
                 const Text(
                   'Floor Plans Access',
@@ -264,14 +641,14 @@ class _SettingsState extends State<Settings> {
                 const SizedBox(height: 20),
 
                 Row(
-                  mainAxisAlignment: MainAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
                     const Text(
                       'Team',
                       style: TextStyle(
                         fontFamily: 'Urbanist',
-                        fontWeight: FontWeight.w600,
+                        fontWeight: FontWeight.bold,
                         fontSize: 24,
                       ),
                       textAlign: TextAlign.left,
@@ -282,7 +659,7 @@ class _SettingsState extends State<Settings> {
                     ElevatedButton.icon(
                       onPressed: () => launchUrl(contactURL),
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: getColor(context, ColorType.importantButtonBackground),
+                        backgroundColor: getColor(context, ColorType.sliderBackground),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(30),
                         ),
@@ -290,16 +667,15 @@ class _SettingsState extends State<Settings> {
                         elevation: 0
                       ),
                       icon: Icon(
-                        Icons.email, 
-                        color: getColor(context, ColorType.importantButtonText),
+                        Icons.email_outlined, 
+                        color: getColor(context, ColorType.roomSearchText),
                         size: 20,
                       ), // The icon on the left
                       label: Text(
                         'Send Feedback',
                         style: TextStyle(
-                          color: getColor(context, ColorType.importantButtonText), 
+                          color: getColor(context, ColorType.opposite), 
                           fontSize: 16,
-                          fontWeight: FontWeight.w600,
                         ),
                       ), // The text on the right
                     ),
