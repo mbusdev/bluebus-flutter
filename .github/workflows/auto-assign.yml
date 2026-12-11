@@ -1,0 +1,26 @@
+name: Auto Assign Reviewers
+on:
+  pull_request:
+    types: [opened ]
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    if: github.event.pull_request.draft == false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: write
+    steps:
+    - uses: actions/checkout@v6
+    - uses: actions/setup-python@v5      # optional, but pins a known Python
+      with:
+        python-version: "3.12"
+    - name: 'Setup python dependencies'
+      run:
+        pip install requests
+    - name: 'Add reviewers'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        GITHUB_CONTEXT: ${{ toJSON(github) }}
+      run:
+        python .github/workflows/assign_reviewers.py
