@@ -131,7 +131,9 @@ enum ColorType {
   navigationCardFG,
   navigationCardProgressFG,
   navigationCardProgressBG,
-  navigationTopCardBG
+  navigationTopCardBG,
+  navigationPromptLine, // Divider and button outlines in the missed-bus prompt
+  navigationPromptButtonText,
 }
 
 const Map<ColorType, Color> lightColors = {
@@ -186,6 +188,8 @@ const Map<ColorType, Color> lightColors = {
   ColorType.navigationCardProgressFG: maizeBusBlue,
   ColorType.navigationCardProgressBG: Color(0xFFDBE4ED),
   ColorType.navigationTopCardBG: Color(0xFF0B5394),
+  ColorType.navigationPromptLine: Color.fromARGB(255, 219, 228, 237),
+  ColorType.navigationPromptButtonText: Color.fromARGB(255, 40, 40, 40),
 };
 
 const Map<ColorType, Color> darkColors = {
@@ -240,6 +244,8 @@ const Map<ColorType, Color> darkColors = {
   ColorType.navigationCardProgressFG: Color(0xFF3181C7),
   ColorType.navigationCardProgressBG: Color(0xFFDBE4ED),
   ColorType.navigationTopCardBG: Color(0xFF0B5394),
+  ColorType.navigationPromptLine: Color.fromARGB(255, 84, 94, 104),
+  ColorType.navigationPromptButtonText: Colors.white,
 };
 
 // returns true if the current theme is dark mode

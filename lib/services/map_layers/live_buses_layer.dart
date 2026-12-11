@@ -72,6 +72,13 @@ class LiveBusesLayer extends CompositeMapLayer {
   Set<String> selectedRoutes = {};
   TickerProvider? tickerProvider;
 
+  /// When set, decides which routes' buses are shown instead of
+  /// [selectedRoutes]. Navigation uses this to show only the buses on the
+  /// routes of the trip, whatever routes the user has picked.
+  Set<String> Function()? routesOverride;
+
+  Set<String> get _shownRoutes => routesOverride?.call() ?? selectedRoutes;
+
   Map<String, BusAnimationState> busAnimationCache =
       {}; // Maps Bus ID -> BusAnimationState
 
@@ -135,10 +142,11 @@ class LiveBusesLayer extends CompositeMapLayer {
 
   void updateAnimation() {
     DateTime now = DateTime.now();
+    final Set<String> shownRoutes = _shownRoutes;
 
     markers = busAnimationCache.keys
         .where((String busId) {
-          return selectedRoutes.contains(busAnimationCache[busId]?.bus.routeId);
+          return shownRoutes.contains(busAnimationCache[busId]?.bus.routeId);
         })
         .map((String busId) {
           LatLng interpolatedPosition;
@@ -279,9 +287,10 @@ class LiveBusesLayer extends CompositeMapLayer {
     if (buses == []) return;
 
     DateTime now = DateTime.now();
+    final Set<String> shownRoutes = _shownRoutes;
 
     // markers = buses
-    buses.where((bus) => selectedRoutes.contains(bus.routeId))
+    buses.where((bus) => shownRoutes.contains(bus.routeId))
     // .map((bus) {
     .forEach((bus) {
       // Update all cached markers with new location data (location is contained inside bus object)

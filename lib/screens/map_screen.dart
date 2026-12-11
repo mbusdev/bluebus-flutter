@@ -776,6 +776,8 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
     journeyLayer.isVisible = false;
     baseRoutesLayer.isVisible = true;
     liveBusesLayer.isVisible = true;
+    liveBusesLayer.routesOverride = null; // back to the user's routes
+    liveBusesLayer.reload();
 
     navigationLayer.reload();
   }
@@ -1343,15 +1345,23 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
                 _bottomSheetController?.close();
 
                 baseRoutesLayer.isVisible = false;
-                liveBusesLayer.isVisible = false;
                 journeyLayer.isVisible = false;
                 navigationLayer.isVisible = true;
 
-                navigationLayer.reload(); // This reloads the map
+                // Live buses stay up, but only those on the trip's routes
+                liveBusesLayer.routesOverride = () =>
+                    navigationManager.remainingBusRouteIds;
+                liveBusesLayer.isVisible = true;
 
                 setState(() {
                   _navigationOverlayEnabled = true;
                 });
+
+                // After the flag is set: these rebuild the map
+                _updateDisplayedBuses(
+                  Provider.of<BusProvider>(context, listen: false).buses,
+                );
+                navigationLayer.reload();
 
                 // TODO: Center the map to the start location
               },
@@ -1414,7 +1424,9 @@ class _MaizeBusCoreState extends State<MaizeBusCore> {
 
   void hideJourney() {
     journeyLayer.isVisible = false;
-    baseRoutesLayer.isVisible = true;
+    // The directions sheet calls this when it closes, which also happens when
+    // navigation starts from it: keep the user's routes off the map mid-trip
+    baseRoutesLayer.isVisible = !_navigationOverlayEnabled;
     liveBusesLayer.isVisible = true;
   }
 

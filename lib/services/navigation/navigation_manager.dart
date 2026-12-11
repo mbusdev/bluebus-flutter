@@ -319,6 +319,11 @@ class NavOnBus extends NavigationStage {
   // Set once this stage has raised prompt so it only ever prompts once
   bool leftStopPrompted = false;
 
+  // Set once the user answers "I'm on it". Until then the header says which
+  // bus to board rather than counting down stops, since we can't tell from
+  // GPS alone whether they're on it or walking beside it.
+  bool boardingConfirmed = false;
+
   NavOnBus();
 
   @override
@@ -481,9 +486,12 @@ class NavOnBus extends NavigationStage {
 
   @override
   String getTitle() {
-    // TODO: move route thing to a route icon widget
+    if (!boardingConfirmed) return getFixedTitle();
+    // The route itself is shown by the header's route icon
     final stopsRemaining = state.stops.length - getStepIndex() - 1;
-    return "(${state.rt}) Ride $stopsRemaining more stops";
+    return stopsRemaining == 1
+        ? "Ride 1 more stop"
+        : "Ride $stopsRemaining more stops";
   }
 
   @override
@@ -598,7 +606,9 @@ class NavOnBus extends NavigationStage {
           ),
         )
         .toList();
-    steps[0].title = getFixedTitle();
+    // The stage header above these steps already says "Board <route>", so the
+    // first stop names where to get on instead of repeating it
+    steps[0].title = "Get on at ${steps[0].title}";
     steps[steps.length - 1].title =
         "Get off at ${steps[steps.length - 1].title}";
     return steps;
@@ -1484,9 +1494,23 @@ class NavigationManager {
   // User confirmed in prompt that they are on the bus
   void confirmBoarded() {
     final int? promptIndex = _promptStageIndex;
-    if (promptIndex != null) _advanceTo(promptIndex);
+    if (promptIndex != null) {
+      final NavigationStage stage = stageList[promptIndex];
+      if (stage is NavOnBus) stage.boardingConfirmed = true;
+      _advanceTo(promptIndex);
+    }
     _setPrompt(null);
     notifyOverlay();
+  }
+
+  /// Routes of the buses still to come or being ridden, so the map can show
+  /// where those buses are. Empty once navigation stops or finishes.
+  Set<String> get remainingBusRouteIds {
+    if (!_active || isFinished) return const {};
+    return {
+      for (final NavigationStage stage in stageList.skip(currentStage))
+        if (stage is NavOnBus) stage.routeId,
+    };
   }
 
   static const Duration _rerouteTimeout = Duration(seconds: 15);
