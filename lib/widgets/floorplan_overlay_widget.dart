@@ -1,7 +1,4 @@
-// import 'dart:js_interop';
-
 import 'dart:math' as math;
-import 'dart:ui';
 
 import 'package:bluebus/constants.dart';
 import 'package:bluebus/models/floorplan.dart';
@@ -9,7 +6,6 @@ import 'package:bluebus/services/floorplan_style.dart';
 import 'package:bluebus/services/map_layers/floorplans_layer.dart';
 import 'package:bluebus/utils/floorplan_projection.dart';
 import 'package:flutter/material.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
 import 'package:haptic_feedback/haptic_feedback.dart';
 
 
@@ -169,13 +165,6 @@ class _FloorSelectorState extends State<FloorSelector> {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(FLOOR_SELECTOR_BORDER_RADIUS),
-        // boxShadow: [
-        //   BoxShadow(
-        //     color: Colors.black,
-        //     blurRadius: 10.0,
-        //     spreadRadius: 10.0
-        //   )
-        // ]
       ),
       child: GestureDetector(
         onVerticalDragUpdate: (details) {
@@ -239,10 +228,6 @@ class _FloorSelectorState extends State<FloorSelector> {
                   return InkWell(
                     onTap: () {
                       snapToIndex(index);
-                      // setState(() {
-                      //   selectedIndex = index;
-                      //   yDragDistance = 0;
-                      // });
                     },
                     child: Container(
                       width: FLOOR_SELECTOR_WIDTH,
@@ -296,7 +281,6 @@ class FloorplanPreviewPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    // TODO: implement paint
     if (this.isActive) {
       paintActiveFloorBase(canvas, size);
       paintActiveFloorRooms(canvas, size);
@@ -340,14 +324,6 @@ class FloorplanPreviewPainter extends CustomPainter {
   }
 
   void paintActiveFloorRooms(Canvas canvas, Size size) {
-    
-    
-
-    final strokePaint = Paint()
-      ..color = FLOORPLAN_STROKE
-      ..strokeWidth = FLOORPLAN_ROOM_STROKE_WIDTH.toDouble()
-      ..style = PaintingStyle.stroke;
-
     floor.rooms.forEach((FloorplanRoom room) {
       if (room.polygon.length < 3) return; // Skip rooms that aren't sufficiently 2D
       if (room.type == "inaccessible") return;
@@ -366,11 +342,6 @@ class FloorplanPreviewPainter extends CustomPainter {
       canvas.drawPath(
         path, fillPaint
       );
-
-      // canvas.drawPath(
-      //   path,
-      //   strokePaint
-      // );
     });
     
   }
@@ -410,35 +381,7 @@ class FloorplanPreviewPainter extends CustomPainter {
   
 }
 
-class FloorOutlineClipper extends CustomClipper<Path> {
-
-  List<Offset> outline;
-  double scaleFactor;
-  double offsetX;
-  double offsetY;
-
-  FloorOutlineClipper({
-    required this.outline,
-    required this.scaleFactor,
-    required this.offsetX,
-    required this.offsetY
-  });
-
-  @override
-  Path getClip(Size size) {
-    final path = FloorplanPreviewPainter.floorOutlineToPath(outline, scaleFactor, offsetX, offsetY);
-    return path;
-  }
-
-  @override
-  bool shouldReclip(covariant CustomClipper<Path> oldClipper) {
-    return false;
-  }
-
-}
-
 class FloorplanOverlay extends StatefulWidget {
-  // const FloorplanOverlauy
   final VoidCallback onClosed;
   final VoidCallback onRoomSearch;
 
@@ -464,7 +407,6 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
   late final AnimationController _controller;
   late Animation<double> _floorOffset;
   int selectedIndex = 0;
-  bool loadFinished = false;
   double scaleFactor = 1; // Overwritten by getScaleFactor
 
   double offsetX = 0; // Offset X and Y are used to get rid of any extra space on
@@ -606,7 +548,7 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
     await layer.load();
     if (!mounted) return;
 
-    final List<FloorplanFloor> ordered = [...layer.floors, ...layer.floors] // Duplicate floors for testing
+    final List<FloorplanFloor> ordered = [...layer.floors]
       ..sort((a, b) => b.level.compareTo(a.level));
     final FloorplanFloor? active = layer.activeFloor;
     final int activeIndex = active == null ? -1 : ordered.indexOf(active);
@@ -614,7 +556,6 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
     setState(() {
       floors = ordered;
       selectedIndex = activeIndex < 0 ? 0 : activeIndex;
-      loadFinished = true;
 
       alignedFloors = getAlignedFloors(floors);
       scaleFactor = getScaleFactor();
@@ -622,7 +563,6 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
   }
 
   void selectFloor(int index) async {
-    // _controller.reset();
     final double oldValue = _floorOffset.value;
     await Haptics.vibrate(HapticsType.medium);
     setState(() {
@@ -636,8 +576,9 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
     layer.setFloorIndex(layer.floors.indexOf(floors[index]));
   }
 
+  /// Moves the preview to [index] while the user is still dragging. The map
+  /// underneath only switches floors once the drag ends -- see [selectFloor].
   void preselectFloor(int index) async {
-    // _controller.reset();
     final double oldValue = _floorOffset.value;
     await Haptics.vibrate(HapticsType.medium);
     setState(() {
@@ -647,18 +588,7 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
     });
 
     _controller.forward(from: 0);
-    // The selector works in display order, the layer in the data's own order.
-    // layer.setFloorIndex(layer.floors.indexOf(floors[index]));
   }
-
-  // void preselectFloor(int index) {
-  //   final double oldValue = _floorOffset.value;
-  //   setState(() {
-  //     _floorOffset = Tween<double>(begin: oldValue, end: index.toDouble())
-  //       .animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutExpo));
-  //   });
-  //   _controller.forward(from: 0);
-  // }
 
   String get building {
     return layer.floorplan?.building ?? "";
@@ -669,39 +599,16 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
     return floors[selectedIndex].name;
   }
 
-  String get title {
-    if (floors.isEmpty) {
-      return loadFinished ? "Floorplan unavailable" : "Loading floorplan...";
-    }
-    return "${layer.floorplan?.building ?? ''} ${floors[selectedIndex].name}".trim();
-  }
-
   @override
   Widget build(BuildContext context) {
-    // TODO: implement build
     return Stack(
       alignment: Alignment.center,
       children: [
         Container(
           decoration: BoxDecoration(
-            // Transparent so the floorplan the map is drawing underneath shows
-            // through -- this overlay is just the chrome around it.
+            // Opaque: the picker covers the map while it's open and draws its
+            // own stacked preview of the floors instead.
             color: Color(0xFF0B5394),
-            // gradient: LinearGradient(
-            //   begin: Alignment.topLeft,
-            //   end: Alignment(0.8, 1),
-            //   colors: <Color>[
-            //     Color(0xff1f005c),
-            //     Color(0xff5b0060),
-            //     Color(0xff870160),
-            //     Color(0xffac255e),
-            //     Color(0xffca485c),
-            //     Color(0xffe16b5c),
-            //     Color(0xfff39060),
-            //     Color(0xffffb56b),
-            //   ], // Gradient from https://learnui.design/tools/gradient-generator.html
-            //   tileMode: TileMode.mirror,
-            // ),
           ),
           child: Center(
 
@@ -721,22 +628,6 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
                             padding: EdgeInsetsGeometry.only(top: 30 * entry.key.toDouble() ),
                             child: Stack(
                               children: [
-                                // ClipPath(
-                                //   clipper: FloorOutlineClipper(
-                                //     outline: entry.value.outline,
-                                //     scaleFactor: scaleFactor * 1.2,
-                                //     offsetX: offsetX - (50 / scaleFactor),
-                                //     offsetY: offsetY
-                                //   ),
-                                //   child: BackdropFilter(
-                                //     filter: ImageFilter.blur(sigmaX: 6, sigmaY: 6),
-                                //     child: SizedBox(
-                                //       width: MediaQuery.sizeOf(context).width + 200,
-                                //       height: 300
-                                //       // color: Colors.transparent
-                                //     )
-                                //   )
-                                // ),
                                 Transform.scale(
                                   scaleY: 0.75,
                                   child: Transform.rotate(
@@ -784,30 +675,11 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
                         width: 20,
                         height: 20,
                       ),
-                      onPressed: () { 
-                        widget.onClosed?.call();
-                      },
+                      onPressed: widget.onClosed,
                       style: IconButton.styleFrom(backgroundColor: Colors.white), // TODO: Make this dynamic for light/dark mode
                     ),
                     SizedBox(width: 10,),
                     Spacer()
-                    // Expanded(
-                    //   child: Container(
-                    //     decoration: BoxDecoration(
-                    //       color: Colors.white, // TODO: Make dynamic for light/dark mode
-                    //       borderRadius: BorderRadius.all(Radius.circular(30))
-                    //     ),
-                    //     child: Padding(
-                    //       padding: EdgeInsetsGeometry.only(left: 20, right: 20, top: 7, bottom: 7),
-                    //       child: Text(
-                    //         title,
-                    //         style: TextStyle(color: Colors.black,),
-                    //         textAlign: TextAlign.center,
-                    //       ),
-                    //     )
-                    //   )
-                      
-                    // )
                   ],
                 ),
               ),
@@ -845,16 +717,6 @@ class _FloorplanOverlayState extends State<FloorplanOverlay> with TickerProvider
                         onFloorSelected: selectFloor,
                         onFloorPreselected: preselectFloor,
                       ),
-
-
-                    // IconButton.filled(
-                    //   icon: Icon(Icons.layers),
-                    //   iconSize: 30,
-                    //   onPressed: () { 
-
-                    //   },
-                    //   style: IconButton.styleFrom(backgroundColor: Colors.white), // TODO: Make this dynamic for light/dark mode
-                    // ),
                     SizedBox(width: 8,),
                     Expanded(
                       child: FilledButton.icon(
