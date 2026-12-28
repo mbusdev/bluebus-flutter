@@ -64,7 +64,8 @@ class NavigationStageStep {
 // stage transitions are based on user leaving or entering a radius around POI
 // "Trustworthiness" of a fix, does not trigger if above tolerance
 // (updated) with testing data for 20m
-const double usableFixAccuracyMeters = 20.0;
+// (edit 2) Going to test with 50m tolerance on Matthew's google pixel
+const double usableFixAccuracyMeters = 50.0;
 
 // within a radius zone (ie. a stop or end of walk etc...)
 const double enterRadiusMeters = 35.0;
