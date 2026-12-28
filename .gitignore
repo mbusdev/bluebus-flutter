@@ -23,6 +23,9 @@ GoogleService-Info.plist
 # auto generated
 lib/firebase_options.dart
 
+# Flutter version manager (locally installed Flutter versions)
+.fvm
+
 # Flutter repo-specific
 /bin/cache/
 /bin/internal/bootstrap.bat

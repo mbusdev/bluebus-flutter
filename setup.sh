@@ -11,6 +11,8 @@ CYAN="\033[36m";
 WHITE="\033[37m";
 RESET="\033[0m";
 
+printf "\n${MAGENTA}Checking for Flutter installation...${RESET}\n"
+
 if flutter --version; then
     echo "Found Flutter installation!"
 else
@@ -18,19 +20,44 @@ else
     exit 1
 fi
 
+printf "\n${MAGENTA}Installing Flutter Version Manager and Flutter 3.41.8...${RESET}\n"
+
+dart pub global activate fvm # Activate flutter version manager
+fvm install 3.41.8 # Flutter version that plays nice with our packages
+fvm use 3.41.8 # Activate the right version
+
+printf "\n${MAGENTA}Flutter doctor:${RESET}\n"
+
+
 flutter doctor
 
-echo "Please paste in your Google Maps API key: "
+update_google_maps_api_key=false
 
-read gmaps_apikey
+if [ -f lib/firebase_options.dart ]; then
+    printf "\n${YELLOW}Update Google Maps API key? (Y/n)${RESET}"
+    read -n 1 -r
+    # echo    # (optional) move to a new line
+    if [[ $REPLY =~ ^[Yy]$ ]]; then
+        update_google_maps_api_key=true
+    fi
+fi
+if [ "$update_google_maps_api_key" = true ]
+then
+        
+    printf "${YELLOW}Please paste in your Google Maps API key: ${RESET}"
 
-touch ios/Flutter/gmap.xcconfig
-sed -E 's/^GMapApiKey=([A-Za-z0-9]+)//' ios/Flutter/gmap.xcconfig # Remove all old API keys from gmap.xcconfig
-echo "GMapApiKey=$gmaps_apikey" > ios/Flutter/gmap.xcconfig # Add API key to gmap.xcconfig
-touch android/local.properties
-grep -v '^GOOGLE_MAPS_API_KEY=' android/local.properties > android/local.properties.tmp || true # Remove all old API keys from local.properties
-mv android/local.properties.tmp android/local.properties
-printf "\nGOOGLE_MAPS_API_KEY=$gmaps_apikey" >> android/local.properties # Add API key to local.properties
+    read gmaps_apikey
+
+    touch ios/Flutter/gmap.xcconfig
+    sed -E 's/^GMapApiKey=([A-Za-z0-9]+)//' ios/Flutter/gmap.xcconfig # Remove all old API keys from gmap.xcconfig
+    echo "GMapApiKey=$gmaps_apikey" > ios/Flutter/gmap.xcconfig # Add API key to gmap.xcconfig
+    touch android/local.properties
+    grep -v '^GOOGLE_MAPS_API_KEY=' android/local.properties > android/local.properties.tmp || true # Remove all old API keys from local.properties
+    mv android/local.properties.tmp android/local.properties
+    printf "\nGOOGLE_MAPS_API_KEY=$gmaps_apikey" >> android/local.properties # Add API key to local.properties
+fi
+
+printf "\n\n${MAGENTA}Fetching packages...${RESET}\n"
 
 flutter pub get
 
